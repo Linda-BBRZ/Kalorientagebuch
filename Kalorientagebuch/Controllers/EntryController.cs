@@ -1,9 +1,10 @@
 ﻿using Kalorientagebuch.Data;
 using Kalorientagebuch.Interfaces;
-using Kalorientagebuch.Mapper;
 using Kalorientagebuch.Models.Requests;
+using Kalorientagebuch.Models.Responses;
 using Kalorientagebuch.Viewmodels;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kalorientagebuch.Controllers
@@ -13,11 +14,13 @@ namespace Kalorientagebuch.Controllers
         private readonly KalorientagebuchDbContext _context;
 
         private readonly IEntryMapper _entryMapper;
+        private readonly IEntryService _entryService;
 
-        public EntryController(KalorientagebuchDbContext context, IEntryMapper entryMapper)
+        public EntryController(KalorientagebuchDbContext context, IEntryMapper entryMapper, IEntryService entryService)
         {
             _context = context;
             _entryMapper = entryMapper;
+            _entryService = entryService;
         }
 
         [HttpGet]
@@ -32,28 +35,56 @@ namespace Kalorientagebuch.Controllers
         [HttpGet]
         public IActionResult Create()
         {
-            SetViewData();
-            return View();
+            EntryCreateResponse entryCreateResponse = new EntryCreateResponse();
+            entryCreateResponse.Categories = new SelectList(_context.Categories.ToList(), "Id", "Caption");
+            return View(entryCreateResponse);
         }
 
         [HttpPost]
-        public IActionResult Create(EntryCreateRequest entryCreateRequest)
+        //[Authorize]
+        public async Task<IActionResult> Save(EntryCreateResponse entryCreateResponse)
         {
-            SetViewData();
-            if(!User.Identity.IsAuthenticated)
+            //SetViewData();
+            //if (!User.Identity.IsAuthenticated)
+            //{
+            //    ModelState.AddModelError(string.Empty, "Sie müssen angemeldet sein, um einen Eintrag zu erstellen.");
+            //}
+            entryCreateResponse.Categories = new SelectList(_context.Categories.ToList(), "Id", "Caption");
+
+            //if (!entryCreateRequest.CategoryId.HasValue)
+            //{
+            //    ModelState.AddModelError(nameof(entryCreateRequest.CategoryId), "CategoryId darf nicht leer sein");
+            //    return View("~/Views/Entry/Create.cshtml", entryCreateRequest);
+            //}
+            if (!entryCreateResponse.CaloriesAmount.HasValue)
             {
-                ModelState.AddModelError(string.Empty, "Sie müssen angemeldet sein, um einen Eintrag zu erstellen.");
+                ModelState.AddModelError(nameof(entryCreateResponse.CaloriesAmount), "Kalorienmenge darf nicht leer sein");
+                return View("~/Views/Entry/Create.cshtml", entryCreateResponse);
             }
+
             if (ModelState.IsValid)
             {
-                entryCreateRequest.UserId = _context.Users.FirstOrDefault(u => u.Name == User.Identity.Name).Id;
-                _context.Entries.Add(_entryMapper.Map(entryCreateRequest));
+                var userName = User.Identity?.Name;
+                if(string.IsNullOrEmpty(userName))
+                {
+                    return Unauthorized();
+                }
+
+                var user = _context.Users.FirstOrDefault(u => u.Name == userName);
+                if (user is null)
+                {
+                    return NotFound($"Benutzer '{userName}' existiert nicht in der Datenbank.");
+                }
+
+                entryCreateResponse.UserId = user.Id;
+
+                _context.Entries.Add(_entryMapper.Map(entryCreateResponse));
                 _context.SaveChanges();
                 return RedirectToAction("Index", "Entry");
             }
             else
             {
-                return View(entryCreateRequest);
+                return View(entryCreateResponse);
             }
 
 
@@ -111,6 +142,32 @@ namespace Kalorientagebuch.Controllers
             }
             var entryDetailResponse = _entryMapper.MapEntryDetailResponse(entry);
             return View(entryDetailResponse);
+        }
+
+        [HttpPost]
+        public IActionResult Create(EntryCreateRequest request)
+        {
+            EntryCreateResponse entryCreateResponse = _entryService.GetProductInfosByBarcode(request.Barcode);
+
+            int? selectedCategoryId = null;
+
+            // Match the selected category from the request with the categories in the database
+            bool isBeverage = entryCreateResponse.Categories?
+                            .Any(c => c.Value?.Contains("beverages", StringComparison.OrdinalIgnoreCase) == true) ?? false;
+
+            string targetCaption = isBeverage ? "Trinken" : "Essen";
+
+            // Sucht die Kategorie und bricht sofort mit Exception ab, wenn sie in der DB fehlt
+            var category = _context.Categories.FirstOrDefault(c => c.Caption == targetCaption)
+                ?? throw new InvalidOperationException($"Kritischer Datenfehler: Pflicht-Kategorie '{targetCaption}' fehlt in der Datenbank.");
+
+            entryCreateResponse.CategoryId = category.Id;
+
+            entryCreateResponse.Categories = new SelectList(_context.Categories.ToList(), "Id", "Caption", selectedCategoryId);
+
+            //return View("~/Views/Entry/Create.cshtml", entryCreateRequest);
+            ModelState.Clear();
+            return View(entryCreateResponse);
         }
 
         private void SetViewData()

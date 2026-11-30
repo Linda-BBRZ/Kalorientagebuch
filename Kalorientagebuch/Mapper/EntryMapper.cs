@@ -36,15 +36,15 @@ namespace Kalorientagebuch.Mapper
         //    };
         //}
 
-        public Entry Map(EntryCreateRequest entryCreateRequest)
+        public Entry Map(EntryCreateResponse entryCreateResponse)
         {
             return new Entry
             {
-                Description = entryCreateRequest.Description,
-                CaloriesAmount = entryCreateRequest.CaloriesAmount,
-                CategoryId = entryCreateRequest.CategoryId,
-                Date = entryCreateRequest.Date,
-                UserId = entryCreateRequest.UserId
+                Description = entryCreateResponse.Description,
+                CaloriesAmount = entryCreateResponse.CaloriesAmount.Value,
+                CategoryId = entryCreateResponse.CategoryId.Value,
+                Date = entryCreateResponse.Date.Value,
+                UserId = entryCreateResponse.UserId.Value
             };
         }
 

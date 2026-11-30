@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Kalorientagebuch.Models.Responses
 {
     [NotMapped]
-    public record EntryDetailResponse
+    public record EntryDetailResponse : BaseResponse
     {
         public int Id { get; set; }
 
@@ -12,7 +12,7 @@ namespace Kalorientagebuch.Models.Responses
         public string? Description { get; set; }
 
         [Display(Name = "Datum")]
-        public DateTime Date { get; set; }
+        public DateOnly Date { get; set; }
 
         [Display(Name = "Kalorienmenge")]
         public int CaloriesAmount { get; set; }

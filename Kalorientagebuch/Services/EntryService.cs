@@ -1,0 +1,70 @@
+﻿using Kalorientagebuch.Models;
+using Kalorientagebuch.Interfaces;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Kalorientagebuch.Models.Responses;
+
+namespace Kalorientagebuch.Services
+{
+    public class EntryService : IEntryService
+    {
+        public EntryCreateResponse GetProductInfosByBarcode(string barcode)
+        {
+            OpenFoodFactsResponse openFoodFactsResponse = callAPI(barcode).Result;
+            EntryCreateResponse entryCreateResponse = new EntryCreateResponse();
+
+            //if(openFoodFactsResponse.Product?.Nutriments.)
+            var kcal = openFoodFactsResponse.Product?.Nutriments?.EnergyKcalServing;
+            
+            if(kcal == null)
+            {
+                //var kcal100g = openFoodFactsResponse.Product?.Nutriments?.EnergyKcal100g;
+                kcal = openFoodFactsResponse.Product?.Nutriments?.EnergyKcal100g;
+
+                //if (int.TryParse(openFoodFactsResponse.Product?.Quantity.ToString(), out int amount))
+                //{
+                //    kcal = kcal100g * amount;
+                //}
+            }
+
+            if(int.TryParse(kcal.ToString(), out int calories))
+            {
+                entryCreateResponse.CaloriesAmount = calories;
+            }
+            if(kcal is double)
+            {
+                entryCreateResponse.CaloriesAmount = (int)kcal;
+            }
+
+            entryCreateResponse.Description = string.Join(" ", [openFoodFactsResponse?.Product?.Brands, openFoodFactsResponse?.Product?.ProductNameDe]);
+            entryCreateResponse.Date = DateOnly.FromDateTime(DateTime.Now);
+            entryCreateResponse.Barcode = barcode;
+            entryCreateResponse.Categories = openFoodFactsResponse?.Product?.AdditionalData != null && openFoodFactsResponse.Product.AdditionalData.ContainsKey("categories_tags")
+                ? new SelectList(openFoodFactsResponse.Product.AdditionalData["categories_tags"].EnumerateArray().Select(c => c.GetString()).Where(c => c != null).Select(c => new { Id = c, Caption = c }).ToList(), "Id", "Caption")
+                : new SelectList(Enumerable.Empty<object>(), "Id", "Caption");
+
+            return entryCreateResponse;
+            
+        }
+
+        private async Task<OpenFoodFactsResponse> callAPI(string barcode)
+        {
+            using (var httpClient = new HttpClient())
+            {
+                httpClient.DefaultRequestHeaders.UserAgent.TryParseAdd("Kalorientagebuch - C# - <ITN343533@qualifizierung.at> - " + Guid.NewGuid());
+                var response = await httpClient.GetAsync($"https://de.openfoodfacts.org/api/v2/product/{barcode}");
+                if (response.IsSuccessStatusCode)
+                {
+                    var jsonResponse = await response.Content.ReadAsStringAsync();
+                    var productResponse = JsonSerializer.Deserialize<OpenFoodFactsResponse>(jsonResponse);
+                    return productResponse;
+                }
+                else
+                {
+                    throw new Exception($"Fehler beim Abrufen des Produkts: {response.ReasonPhrase}");
+                }
+            }
+        }
+
+    }
+}

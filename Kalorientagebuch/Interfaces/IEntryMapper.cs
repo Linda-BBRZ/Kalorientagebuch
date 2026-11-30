@@ -11,7 +11,7 @@ namespace Kalorientagebuch.Interfaces
         public Entry Map(EntryViewModel entryViewModel);
 
         //Map CreateRequest to Domain Model
-        public Entry Map(EntryCreateRequest entryCreateRequest);
+        public Entry Map(EntryCreateResponse entryCreateResponse);
 
         //Map Domain Model to EditRequest
         public EntryEditRequest MapEntryEditRequest(Entry entry);
