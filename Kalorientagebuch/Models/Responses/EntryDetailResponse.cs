@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Kalorientagebuch.Models.Responses
 {
     [NotMapped]
-    public record EntryDetailResponse
+    public record EntryDetailResponse : BaseResponse
     {
         public int Id { get; set; }
 

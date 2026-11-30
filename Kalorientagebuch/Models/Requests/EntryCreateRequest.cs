@@ -1,9 +1,7 @@
-﻿using Kalorientagebuch.Viewmodels;
-using Microsoft.AspNetCore.Mvc.Rendering;
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Kalorientagebuch.Models.Requests
+namespace Kalorientagebuch.Models.Responses
 {
     [NotMapped]
     public record EntryCreateRequest
@@ -25,8 +23,6 @@ namespace Kalorientagebuch.Models.Requests
 
         [Display(Name = "Barcode")]
         public string? Barcode { get; set; }
-
-        public SelectList? Categories { get; set; }
 
     }
 }

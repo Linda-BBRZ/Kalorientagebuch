@@ -1,17 +1,17 @@
 ﻿using Kalorientagebuch.Models;
 using Kalorientagebuch.Interfaces;
 using System.Text.Json;
-using Kalorientagebuch.Models.Requests;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Kalorientagebuch.Models.Responses;
 
 namespace Kalorientagebuch.Services
 {
     public class EntryService : IEntryService
     {
-        public EntryCreateRequest GetProductInfosByBarcode(string barcode)
+        public EntryCreateResponse GetProductInfosByBarcode(string barcode)
         {
             OpenFoodFactsResponse openFoodFactsResponse = callAPI(barcode).Result;
-            EntryCreateRequest entryCreateRequest = new EntryCreateRequest();
+            EntryCreateResponse entryCreateResponse = new EntryCreateResponse();
 
             //if(openFoodFactsResponse.Product?.Nutriments.)
             var kcal = openFoodFactsResponse.Product?.Nutriments?.EnergyKcalServing;
@@ -29,21 +29,21 @@ namespace Kalorientagebuch.Services
 
             if(int.TryParse(kcal.ToString(), out int calories))
             {
-                entryCreateRequest.CaloriesAmount = calories;
+                entryCreateResponse.CaloriesAmount = calories;
             }
             if(kcal is double)
             {
-                entryCreateRequest.CaloriesAmount = (int)kcal;
+                entryCreateResponse.CaloriesAmount = (int)kcal;
             }
-            
-            entryCreateRequest.Description = string.Join(" ", [openFoodFactsResponse?.Product?.Brands, openFoodFactsResponse?.Product?.ProductNameDe]);
-            entryCreateRequest.Date = DateOnly.FromDateTime(DateTime.Now);
-            entryCreateRequest.Barcode = barcode;
-            entryCreateRequest.Categories = openFoodFactsResponse?.Product?.AdditionalData != null && openFoodFactsResponse.Product.AdditionalData.ContainsKey("categories_tags")
+
+            entryCreateResponse.Description = string.Join(" ", [openFoodFactsResponse?.Product?.Brands, openFoodFactsResponse?.Product?.ProductNameDe]);
+            entryCreateResponse.Date = DateOnly.FromDateTime(DateTime.Now);
+            entryCreateResponse.Barcode = barcode;
+            entryCreateResponse.Categories = openFoodFactsResponse?.Product?.AdditionalData != null && openFoodFactsResponse.Product.AdditionalData.ContainsKey("categories_tags")
                 ? new SelectList(openFoodFactsResponse.Product.AdditionalData["categories_tags"].EnumerateArray().Select(c => c.GetString()).Where(c => c != null).Select(c => new { Id = c, Caption = c }).ToList(), "Id", "Caption")
                 : new SelectList(Enumerable.Empty<object>(), "Id", "Caption");
 
-            return entryCreateRequest;
+            return entryCreateResponse;
             
         }
 

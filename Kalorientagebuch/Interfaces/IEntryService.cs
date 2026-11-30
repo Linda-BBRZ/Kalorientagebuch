@@ -1,11 +1,10 @@
-﻿using Kalorientagebuch.Models;
-using Kalorientagebuch.Models.Requests;
+﻿using Kalorientagebuch.Models.Responses;
 
 namespace Kalorientagebuch.Interfaces
 {
     public interface IEntryService
     {
-        public EntryCreateRequest GetProductInfosByBarcode(string barcode);
+        public EntryCreateResponse GetProductInfosByBarcode(string barcode);
 
     }
 }
