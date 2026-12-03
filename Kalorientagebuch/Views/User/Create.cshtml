@@ -66,9 +66,23 @@
                 </td>
             </tr>
             <tr>
-                <label asp-for="PictureFile"></label>
-                <input asp-for="PictureFile" type="file" class="form-control" />
-                <span asp-validation-for="PictureFile" class="text-danger"></span>
+                <td><label asp-for="PictureFile"></label></td>
+                <td>
+                    <input asp-for="PictureFile" type="file" class="form-control" />
+                    <span asp-validation-for="PictureFile" class="text-danger"></span>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <button type="button" id="startCameraBtn">Foto aufnehmen</button>
+                </td>
+                <td>
+                    <div id="cameraContainer" style="display:none;">
+                        <video id="video" width="320" height="240" autoplay playsinline></video>
+                        <button type="button" id="snapBtn">Auslösen</button>
+                    </div>
+                    <img id="photoPreview" style="display:none; max-width: 160px; margin-top: 8px;" alt="Vorschau" />
+                </td>
             </tr>
             <tr>
                 <td>Nutzungsbedingungen akzeptieren</td>
@@ -83,4 +97,54 @@
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            let currentStream = null;
+
+            const startCameraBtn = document.getElementById('startCameraBtn');
+            const cameraContainer = document.getElementById('cameraContainer');
+            const video = document.getElementById('video');
+            const snapBtn = document.getElementById('snapBtn');
+            const pictureInput = document.getElementById('PictureFile');
+            const photoPreview = document.getElementById('photoPreview');
+
+            // Wenn eines der Elemente fehlt, bricht das Skript ab, statt zu crashen
+            if (!startCameraBtn || !cameraContainer || !video || !snapBtn || !pictureInput) {
+                return;
+            }
+
+            // 1. Kamera starten (AddPipe-Standard mit Constraints & Fehlerbehandlung)
+            startCameraBtn.addEventListener('click', async () => {
+                // Vorab-Prüfung: Feature-Support & sicherer Kontext
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    alert("getUserMedia() wird nicht unterstützt (Browser zu alt oder kein HTTPS/localhost).");
+                    return;
+                }
+
+                const constraints = {
+                    audio: false,
+                    video: {
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        facingMode: "user" // Front- bzw. Laptop-Kamera
+                    }
+                };
+
+                try {
+                    currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+                    video.srcObject = currentStream;
+                    video.onloadedmetadata = () => video.play();
+            
+                    cameraContainer.style.display = 'block';
+                    startCameraBtn.style.display = 'none';
+                } catch (err) {
+                    // Differenzierte Fehler (NotAllowedError = abgelehnt, NotFoundError = keine Cam)
+                    console.error(`${err.name}: ${err.message}`);
+                    alert(`Kamerazugriff verweigert oder fehlgeschlagen: ${err.name}`);
+                }
+            });
+        })
+
+    </script>
 }
