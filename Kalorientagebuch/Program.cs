@@ -3,10 +3,11 @@ using Kalorientagebuch.Interfaces;
 using Kalorientagebuch.Mapper;
 using Kalorientagebuch.Models;
 using Kalorientagebuch.Services;
-using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
+
+const long maxUploadBytes = 20 * 1024 * 1024; // 20 MB
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -17,10 +18,23 @@ builder.Services.AddEndpointsApiExplorer();
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
+// Limit file upload size
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = maxUploadBytes;
+});
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = maxUploadBytes;
+});
+
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IUserMapper, UserMapper>();
+
+builder.Services.AddScoped<IImageService, ImageService>();
 
 builder.Services.AddScoped<IEntryMapper, EntryMapper>();
 builder.Services.AddScoped<IEntryService, EntryService>();

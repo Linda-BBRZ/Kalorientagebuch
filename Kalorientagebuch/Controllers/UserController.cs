@@ -1,5 +1,4 @@
-﻿using Azure.Core;
-using Kalorientagebuch.Data;
+﻿using Kalorientagebuch.Data;
 using Kalorientagebuch.Interfaces;
 using Kalorientagebuch.Models;
 using Kalorientagebuch.Models.Requests;
@@ -20,13 +19,16 @@ namespace Kalorientagebuch.Controllers
 
         private readonly IUserService _userService;
 
+        private readonly IImageService _imageService;
+
         private readonly IUserMapper _userMapper;
         public UserController(KalorientagebuchDbContext context, IPasswordHasher<User> passwordHasher,
-            IUserService userService, IUserMapper userMapper)
+            IUserService userService, IImageService imageService, IUserMapper userMapper)
         {
             _context = context;
             _passwordHasher = passwordHasher;
             _userService = userService;
+            _imageService = imageService;
             _userMapper = userMapper;
 
         }
@@ -128,19 +130,13 @@ namespace Kalorientagebuch.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateAsync(UserCreateRequest userCreateRequest)
+        public async Task<IActionResult> Create(UserCreateRequest userCreateRequest)
         {
             if (userCreateRequest.PictureFile != null)
             {
-                const long maxBytes = 2 * 1024 * 1024; // 2 MB
-
                 if (userCreateRequest.PictureFile.Length == 0)
                 {
                     ModelState.AddModelError(nameof(userCreateRequest.PictureFile), "Die hochgeladene Datei ist leer.");
-                }
-                else if (userCreateRequest.PictureFile.Length > maxBytes)
-                {
-                    ModelState.AddModelError(nameof(userCreateRequest.PictureFile), "Das Bild darf maximal 2 MB groß sein.");
                 }
                 else if (!await IsValidImageAsync(userCreateRequest.PictureFile))
                 {
@@ -161,8 +157,10 @@ namespace Kalorientagebuch.Controllers
             if (userCreateRequest.PictureFile is not null)
             {
                 using var memoryStream = new MemoryStream();
+                //userCreateRequest.PictureFile.CopyTo(memoryStream);
                 await userCreateRequest.PictureFile.CopyToAsync(memoryStream);
-                user.Picture = memoryStream.ToArray();
+                user.Picture = _imageService.ResizeUserPicture(userCreateRequest.PictureFile);
+                // user.Picture = memoryStream.ToArray();
             }
 
             _context.Users.Add(user);
