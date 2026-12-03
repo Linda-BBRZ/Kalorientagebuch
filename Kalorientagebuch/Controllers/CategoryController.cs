@@ -23,13 +23,7 @@ namespace Kalorientagebuch.Controllers
         {
             IndexCategoryViewModel indexCategoryViewModel = new IndexCategoryViewModel();
             indexCategoryViewModel.Categories = _context.Categories.Include(c => c.CategoryType)
-                .Select(c => new IndexItemCategoryViewModel
-                {
-                    Id = c.Id,
-                    Caption = c.Caption,
-                    Color = "#" + c.Color,
-                    CategoryTypeCaption = c.CategoryType.Caption
-                }).ToList();
+                .Select(c => _categoryMapper.MapIndexItemCategoryViewModel(c)).ToList();
 
             return View(indexCategoryViewModel);
         }

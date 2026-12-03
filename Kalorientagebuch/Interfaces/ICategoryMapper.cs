@@ -11,6 +11,6 @@ namespace Kalorientagebuch.Interfaces
 
         public void Map(CategoryViewModel categoryViewModel, Category category);
 
-
+        public IndexItemCategoryViewModel MapIndexItemCategoryViewModel(Category category);
     }
 }
