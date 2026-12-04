@@ -66,9 +66,23 @@
                 </td>
             </tr>
             <tr>
-                <label asp-for="PictureFile"></label>
-                <input asp-for="PictureFile" type="file" class="form-control" />
-                <span asp-validation-for="PictureFile" class="text-danger"></span>
+                <td><label asp-for="PictureFile"></label></td>
+                <td>
+                    <input asp-for="PictureFile" type="file" class="form-control" />
+                    <span asp-validation-for="PictureFile" class="text-danger"></span>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <button type="button" id="startCameraBtn">Foto aufnehmen</button>
+                </td>
+                <td>
+                    <div id="cameraContainer" style="display:none;">
+                        <video id="video" width="320" height="240" autoplay playsinline></video>
+                        <button type="button" id="snapBtn">Auslösen</button>
+                    </div>
+                    <img id="photoPreview" style="display:none; max-width: 160px; margin-top: 8px;" alt="Vorschau" />
+                </td>
             </tr>
             <tr>
                 <td>Nutzungsbedingungen akzeptieren</td>
@@ -83,4 +97,83 @@
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            let currentStream = null;
+
+            const startCameraBtn = document.getElementById('startCameraBtn');
+            const cameraContainer = document.getElementById('cameraContainer');
+            const video = document.getElementById('video');
+            const snapBtn = document.getElementById('snapBtn');
+            const pictureInput = document.getElementById('PictureFile');
+            const photoPreview = document.getElementById('photoPreview');
+
+            if (!startCameraBtn || !cameraContainer || !video || !snapBtn || !pictureInput) {
+                return;
+            }
+
+            startCameraBtn.addEventListener('click', async () => {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    alert("getUserMedia() wird nicht unterstützt (kein HTTPS/localhost).");
+                    return;
+                }
+
+                try {
+                    currentStream = await navigator.mediaDevices.getUserMedia({
+                        audio: false,
+                        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" }
+                    });
+                    video.srcObject = currentStream;
+                    video.onloadedmetadata = () => video.play();
+
+                    cameraContainer.style.display = 'block';
+                    startCameraBtn.style.display = 'none';
+                } catch (err) {
+                    console.error(`${err.name}: ${err.message}`);
+                    alert(`Kamerazugriff fehlgeschlagen: ${err.name}`);
+                }
+            });
+
+            snapBtn.addEventListener('click', () => {
+                if (!currentStream) return;
+
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth || 320;
+                canvas.height = video.videoHeight || 240;
+
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+                canvas.toBlob((blob) => {
+                    if (!blob) return;
+
+                    const photoFile = new File([blob], "profilbild.jpg", { type: "image/jpeg" });
+
+                    // Foto direkt in das Razor File-Input schreiben
+                    const dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(photoFile);
+                    pictureInput.files = dataTransfer.files;
+
+                    if (photoPreview) {
+                        photoPreview.src = URL.createObjectURL(blob);
+                        photoPreview.style.display = 'block';
+                    }
+
+                    stopCameraStream();
+                }, 'image/jpeg', 0.9);
+            });
+
+            function stopCameraStream() {
+                if (currentStream) {
+                    currentStream.getTracks().forEach(track => track.stop());
+                    currentStream = null;
+                }
+                video.srcObject = null;
+                cameraContainer.style.display = 'none';
+                startCameraBtn.style.display = 'inline-block';
+            }
+        });
+    </script>
 }

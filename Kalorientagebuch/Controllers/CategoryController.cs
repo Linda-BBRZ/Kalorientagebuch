@@ -1,4 +1,5 @@
 ﻿using Kalorientagebuch.Data;
+using Kalorientagebuch.Interfaces;
 using Kalorientagebuch.Mapper;
 using Kalorientagebuch.Viewmodels;
 using Microsoft.AspNetCore.Mvc;
@@ -10,24 +11,19 @@ namespace Kalorientagebuch.Controllers
     {
         private readonly KalorientagebuchDbContext _context;
 
-        private readonly CategoryMapper _categoryMapper;
+        private readonly ICategoryMapper _categoryMapper;
 
-        public CategoryController(KalorientagebuchDbContext context)
+        public CategoryController(KalorientagebuchDbContext context, ICategoryMapper categoryMapper)
         {
             _context = context;
+            _categoryMapper = categoryMapper;
         }
 
         public IActionResult Index()
         {
             IndexCategoryViewModel indexCategoryViewModel = new IndexCategoryViewModel();
             indexCategoryViewModel.Categories = _context.Categories.Include(c => c.CategoryType)
-                .Select(c => new IndexItemCategoryViewModel
-                {
-                    Id = c.Id,
-                    Caption = c.Caption,
-                    Color = "#" + c.Color,
-                    CategoryTypeCaption = c.CategoryType.Caption
-                }).ToList();
+                .Select(c => _categoryMapper.MapIndexItemCategoryViewModel(c)).ToList();
 
             return View(indexCategoryViewModel);
         }
