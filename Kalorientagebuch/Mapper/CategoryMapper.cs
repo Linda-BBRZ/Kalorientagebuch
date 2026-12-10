@@ -35,5 +35,16 @@ namespace Kalorientagebuch.Mapper
             category.Color = categoryViewModel.Color?.TrimStart('#');
         }
 
+        public IndexItemCategoryViewModel MapIndexItemCategoryViewModel(Category category)
+        {
+            IndexItemCategoryViewModel indexItemCategoryViewModel = new IndexItemCategoryViewModel();
+
+            indexItemCategoryViewModel.Id = category.Id;
+            indexItemCategoryViewModel.Caption = category.Caption;
+            indexItemCategoryViewModel.CategoryTypeCaption = category.CategoryType?.Caption;
+            indexItemCategoryViewModel.Color = "#" + category.Color;
+
+            return indexItemCategoryViewModel;
+        }
     }
 }

@@ -19,13 +19,20 @@ namespace Kalorientagebuch.Controllers
 
         private readonly IUserService _userService;
 
+        private readonly IImageService _imageService;
+
         private readonly IUserMapper _userMapper;
-        public UserController(KalorientagebuchDbContext context, IPasswordHasher<User> passwordHasher, 
-            IUserService userService, IUserMapper userMapper)
+
+        private static readonly byte[] TransparentPixelPng = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=");
+
+        public UserController(KalorientagebuchDbContext context, IPasswordHasher<User> passwordHasher,
+            IUserService userService, IImageService imageService, IUserMapper userMapper)
         {
             _context = context;
             _passwordHasher = passwordHasher;
             _userService = userService;
+            _imageService = imageService;
             _userMapper = userMapper;
 
         }
@@ -50,7 +57,7 @@ namespace Kalorientagebuch.Controllers
             }
             UserDetailResponse userDetailResponse = _userMapper.MapUserDetailResponse(user);
             userDetailResponse.calculatedTDEE = _userService.CalculateTotalDailyEnergyExpenditure(user);
-            
+
             return View(userDetailResponse);
         }
 
@@ -83,7 +90,7 @@ namespace Kalorientagebuch.Controllers
             {
                 return NotFound();
             }
-            if(!ModelState.IsValid)
+            if (!ModelState.IsValid)
             {
                 return View(userEditRequest);
             }
@@ -126,9 +133,28 @@ namespace Kalorientagebuch.Controllers
         }
 
         [HttpPost]
-        public IActionResult Create(UserCreateRequest userCreateRequest)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(UserCreateRequest userCreateRequest)
         {
             SetViewData();
+
+            if (!ModelState.IsValid)
+            {
+                return View(userCreateRequest);
+            }
+
+            if (userCreateRequest.PictureFile != null)
+            {
+                if (userCreateRequest.PictureFile.Length == 0)
+                {
+                    ModelState.AddModelError(nameof(userCreateRequest.PictureFile), "Die hochgeladene Datei ist leer.");
+                }
+                else if (!await IsValidImageAsync(userCreateRequest.PictureFile))
+                {
+                    ModelState.AddModelError(nameof(userCreateRequest.PictureFile), "Nur gültige JPG- oder PNG-Bilder sind erlaubt.");
+                }
+            }
+
             if (!ModelState.IsValid)
             {
                 return View(userCreateRequest);
@@ -137,15 +163,13 @@ namespace Kalorientagebuch.Controllers
             var user = _userMapper.Map(userCreateRequest);
             user.PasswordHash = _passwordHasher.HashPassword(user, userCreateRequest.Password);
 
-            if (userCreateRequest.PictureFile != null && userCreateRequest.PictureFile.Length > 0)
+            if (userCreateRequest.PictureFile is not null)
             {
-                using var memoryStream = new MemoryStream();
-                userCreateRequest.PictureFile.CopyTo(memoryStream);
-                user.Picture = memoryStream.ToArray();
+                user.Picture = _imageService.ResizeUserPicture(userCreateRequest.PictureFile);
             }
 
             _context.Users.Add(user);
-            _context.SaveChanges();
+            await _context.SaveChangesAsync();
 
             return RedirectToAction("Index", "User");
         }
@@ -166,10 +190,16 @@ namespace Kalorientagebuch.Controllers
         public async Task<IActionResult> Image(int id)
         {
             var user = await _context.Users.FindAsync(id);
-            if (user == null || user.Picture == null)
+            if (user == null)
                 return NotFound();
 
-            return File(user.Picture.ToArray(), "image/png");
+            if (user.Picture == null || user.Picture.Length == 0)
+                return File(TransparentPixelPng, "image/png");
+
+            var isJpeg = user.Picture.Length >= 3
+                && user.Picture[0] == 0xFF && user.Picture[1] == 0xD8 && user.Picture[2] == 0xFF;
+
+            return File(user.Picture, isJpeg ? "image/jpeg" : "image/png");
         }
 
         [HttpGet]
@@ -225,6 +255,19 @@ namespace Kalorientagebuch.Controllers
         public IActionResult AccessDenied()
         {
             return Content("Zugriff verweigert.");
+        }
+
+        private static async Task<bool> IsValidImageAsync(IFormFile file)
+        {
+            byte[] header = new byte[8];
+            using var stream = file.OpenReadStream();
+            int bytesRead = await stream.ReadAsync(header);
+
+            bool isJpeg = bytesRead >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
+            bool isPng = bytesRead >= 8 && header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47
+                                        && header[4] == 0x0D && header[5] == 0x0A && header[6] == 0x1A && header[7] == 0x0A;
+
+            return isJpeg || isPng;
         }
 
         private void SetViewData()
