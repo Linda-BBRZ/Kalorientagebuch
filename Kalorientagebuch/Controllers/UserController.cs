@@ -22,6 +22,10 @@ namespace Kalorientagebuch.Controllers
         private readonly IImageService _imageService;
 
         private readonly IUserMapper _userMapper;
+
+        private static readonly byte[] TransparentPixelPng = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=");
+
         public UserController(KalorientagebuchDbContext context, IPasswordHasher<User> passwordHasher,
             IUserService userService, IImageService imageService, IUserMapper userMapper)
         {
@@ -132,6 +136,13 @@ namespace Kalorientagebuch.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(UserCreateRequest userCreateRequest)
         {
+            SetViewData();
+
+            if (!ModelState.IsValid)
+            {
+                return View(userCreateRequest);
+            }
+
             if (userCreateRequest.PictureFile != null)
             {
                 if (userCreateRequest.PictureFile.Length == 0)
@@ -144,10 +155,8 @@ namespace Kalorientagebuch.Controllers
                 }
             }
 
-
             if (!ModelState.IsValid)
             {
-                SetViewData();
                 return View(userCreateRequest);
             }
 
@@ -156,11 +165,7 @@ namespace Kalorientagebuch.Controllers
 
             if (userCreateRequest.PictureFile is not null)
             {
-                using var memoryStream = new MemoryStream();
-                //userCreateRequest.PictureFile.CopyTo(memoryStream);
-                await userCreateRequest.PictureFile.CopyToAsync(memoryStream);
                 user.Picture = _imageService.ResizeUserPicture(userCreateRequest.PictureFile);
-                // user.Picture = memoryStream.ToArray();
             }
 
             _context.Users.Add(user);
@@ -185,10 +190,16 @@ namespace Kalorientagebuch.Controllers
         public async Task<IActionResult> Image(int id)
         {
             var user = await _context.Users.FindAsync(id);
-            if (user == null || user.Picture == null)
+            if (user == null)
                 return NotFound();
 
-            return File(user.Picture.ToArray(), "image/png");
+            if (user.Picture == null || user.Picture.Length == 0)
+                return File(TransparentPixelPng, "image/png");
+
+            var isJpeg = user.Picture.Length >= 3
+                && user.Picture[0] == 0xFF && user.Picture[1] == 0xD8 && user.Picture[2] == 0xFF;
+
+            return File(user.Picture, isJpeg ? "image/jpeg" : "image/png");
         }
 
         [HttpGet]

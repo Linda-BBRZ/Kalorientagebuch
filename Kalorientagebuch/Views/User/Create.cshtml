@@ -68,7 +68,7 @@
             <tr>
                 <td><label asp-for="PictureFile"></label></td>
                 <td>
-                    <input asp-for="PictureFile" type="file" class="form-control" />
+                    <input asp-for="PictureFile" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="form-control" />
                     <span asp-validation-for="PictureFile" class="text-danger"></span>
                 </td>
             </tr>

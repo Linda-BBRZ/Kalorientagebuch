@@ -41,7 +41,6 @@ namespace Kalorientagebuch.Mapper
 
             indexItemCategoryViewModel.Id = category.Id;
             indexItemCategoryViewModel.Caption = category.Caption;
-            indexItemCategoryViewModel.Color = category.Color;
             indexItemCategoryViewModel.CategoryTypeCaption = category.CategoryType?.Caption;
             indexItemCategoryViewModel.Color = "#" + category.Color;
 
